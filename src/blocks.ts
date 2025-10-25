@@ -12,12 +12,6 @@ const forward =
             "type": "input_value",
             "name": "steps",
             "check": "Number",
-            "shadow": {
-                "type": "number",
-                "fields": {
-                    "NUM": 10
-                }
-            }
         },
     ],
     "previousStatement": null,
