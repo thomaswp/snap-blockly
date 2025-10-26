@@ -1,5 +1,8 @@
-import { SpriteMorph, SyntaxElementMorph } from "sef/src/snap/Snap";
+import { BlockMorph, SpriteMorph, SyntaxElementMorph } from "sef/src/snap/Snap";
 import * as Blockly from 'blockly/core';
+import { Snap } from "sef";
+import { block } from "blockly/core/tooltip";
+import { inputTypes } from "blockly/core/inputs";
 
 type InputGenerator = (inputName: string, blockDef: any) => any;
 
@@ -130,6 +133,13 @@ function splitSpec(spec: string) {
 }
 
 export class BlockDefGenerator {
+
+    sprite: SpriteMorph;
+
+    constructor() {
+        this.sprite = Snap.sprites[0];
+    }
+
     generate() {
         let limit = 20;
         const blocks = SpriteMorph.prototype.blocks;
@@ -295,5 +305,50 @@ export class BlockDefGenerator {
                 console.error(`Unknown block type: ${type}`);
                 return {};
         }
+    }
+
+
+
+    generateSnapBlock(blocklyBlock: Blockly.Block) {
+        const snapBlock = this.sprite.blockForSelector(blocklyBlock.type);
+        let argIndex = 0;
+        for (let i = 0; i < blocklyBlock.inputList.length; i++) {
+            const input = blocklyBlock.inputList[i];
+            if (input.connection?.type !== Blockly.ConnectionType.INPUT_VALUE) continue;
+            if (input.connection?.isConnected()) {
+                const blocklyChild = input.connection.targetBlock();
+                this.setBlockInputValue(snapBlock, blocklyChild, argIndex);
+            }
+            argIndex++;
+        }
+        if (blocklyBlock.nextConnection?.isConnected()) {
+            const nextBlock = blocklyBlock.nextConnection.targetBlock();
+            snapBlock.nextBlock(this.generateSnapBlock(nextBlock));
+        }
+        return snapBlock;
+    }
+
+    setBlockInputValue(snapParent: BlockMorph, blocklyChild: Blockly.Block, argIndex: number) {
+        const existingInput = snapParent.inputs()[argIndex];
+
+        if (blocklyChild.type === 'math_number') {
+            const value = (blocklyChild.getField('NUM') as Blockly.FieldNumber).getValue();    
+            snapParent.revertToDefaultInput(existingInput);
+            snapParent.inputs()[argIndex].setContents(value);
+            return;
+        }
+
+        const childBlock = this.sprite.blockForSelector(blocklyChild.type);
+        snapParent.replaceInput(existingInput, childBlock);
+    }
+
+    generateSnapCode(ws: Blockly.Workspace) {
+        const blocks: BlockMorph[] = [];
+        ws.getTopBlocks(true).forEach(block => {
+            const snapBlock = this.generateSnapBlock(block);
+            // console.log("Block:", block, ' -> ', snapBlock);
+            blocks.push(snapBlock);
+        });
+        return blocks;
     }
 }

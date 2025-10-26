@@ -15,8 +15,10 @@ export class SnapBlockly extends Extension {
         
         registerFieldAngle();
 
+        const blockGenerator = new BlockDefGenerator();
+
         Blockly.common.defineBlocks(libraryBlocks.blocks);
-        const { blocklyDefs, toolbox } = new BlockDefGenerator().generate();
+        const { blocklyDefs, toolbox } = blockGenerator.generate();
         Blockly.common.defineBlocks(
             Blockly.common.createBlockDefinitionsFromJsonArray(blocklyDefs));
 
@@ -29,7 +31,7 @@ export class SnapBlockly extends Extension {
         // const outputDiv = document.getElementById('output');
         const blocklyDiv = document.createElement('div');
         document.body.appendChild(blocklyDiv);
-        blocklyDiv.style = 'left:0; top: 0; height: 100%; width: 100%; border: 1px solid #ccc; position: absolute;';
+        blocklyDiv.setAttribute('style', 'left:50%; top: 0; height: 100%; width: 100%; border: 1px solid #ccc; position: absolute;');
         const ws = Blockly.inject(blocklyDiv, {toolbox});
 
         // // Load the initial state from storage and run the code.
@@ -41,6 +43,18 @@ export class SnapBlockly extends Extension {
         // UI events are things like scrolling, zooming, etc.
         // No need to save after one of these.
             if (e.isUiEvent) return;
+            const sprite = blockGenerator.sprite;
+            console.log(sprite);
+            while (sprite.scripts.children.length > 0) {
+                console.log("Cleared a script.");
+                sprite.scripts.children[0].destroy();
+            }
+            const blocks = blockGenerator.generateSnapCode(ws);
+            console.log(`Generated ${blocks.length} Snap blocks:`, blocks);
+            for (const block of blocks) {
+                sprite.scripts.add(block);
+            }
+            sprite.scripts.cleanUp();
         });
 
         Blockly.setLocale(En);
